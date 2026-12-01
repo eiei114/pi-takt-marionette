@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.17] - 2026-11-30
+
+### Changed
+
+- Pin the Pi SDK dev/test packages to 1.7.0 and verify compatibility in the actual Pi host. The 1.7.0 release removes the install-telemetry settings API (`getEnableInstallTelemetry` / `setEnableInstallTelemetry`, `PI_TELEMETRY`), which this package never used.
+
 ## [0.8.16] - 2026-11-24
 
 ### Changed
