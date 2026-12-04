@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.8.19] - 2026-12-04
+
+### Fixed
+
+- Report a registered project folder that is missing at load instead of dropping
+  it silently. `loadProjectPaths` filtered the registry with `existsSync`, so a
+  folder that was moved, renamed, deleted, or temporarily unmounted disappeared
+  from the project stack without a message, and the next `persistProjects()`
+  wrote only the survivors back — permanently erasing the entry from
+  `projects.json` even though the README documents the registries as durable.
+  The registry load now also returns the entries it skipped
+  (`loadProjectPathsWithSkipped()`), the bridge warns once per skipped folder
+  with its path and reason, and every registry save keeps those entries in the
+  file so a folder that becomes available again returns to the stack at the
+  next Pi start. An
+  explicit `/takt:project:remove` is still the only path that prunes a
+  registration.
+
 ## [0.8.18] - 2026-12-04
 
 ### Fixed

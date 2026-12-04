@@ -130,9 +130,13 @@ Pi command / project path
   creates project-local `.takt/exec/presets` and `.takt/workflows`, registers
   the project/profile, and may copy only the selected global exec preset. It
   never copies run state, sessions, logs, tasks, or credentials.
-- Project registry loading drops folders that no longer exist, preventing a
-  stale registration from failing runtime initialization before the active
-  project can be observed.
+- Project registry loading keeps folders that no longer exist off the project
+  stack, preventing a stale registration from failing runtime initialization
+  before the active project can be observed. Every skipped folder is reported
+  once at load and stays in `projects.json`, so a folder that is only
+  temporarily unavailable (unmounted drive, renamed checkout) returns to the
+  stack at the next load; an explicit project removal is the only path that
+  prunes an entry.
 - The bundled Agent Skill uses queue/run for normal profile-bound execution;
   shell execution is not used as a substitute because it would hide the child
   PTY from the Pi widget. `takt_exec_prompt` is reserved for explicit

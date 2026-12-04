@@ -28,7 +28,7 @@ import {
   type TaktProjectWidgetEntry,
 } from "../lib/takt-live-panel.ts";
 import {
-  loadProjectPaths,
+  loadProjectPathsWithSkipped,
   normalizeProjectPath,
   projectPathKey,
   saveProjectPaths,
@@ -361,6 +361,13 @@ interface TaktExecTracking {
 class TaktBridgeRuntime implements TaktProjectStackSource {
   private readonly projects = new Map<string, ManagedProject>();
   private readonly profiles = new Map<string, TaktProjectProfile>();
+  /**
+   * Registered folders that were missing at load, keyed by project path key.
+   * They stay in `projects.json` so a folder that becomes available again
+   * (drive remounted, rename undone) returns to the project stack at the next
+   * load; the periodic refresh does not re-check them.
+   */
+  private readonly skippedProjectPaths = new Map<string, string>();
   private readonly unverifiedQueueWorkflows = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
   private context: ExtensionContext | undefined;
@@ -445,7 +452,15 @@ class TaktBridgeRuntime implements TaktProjectStackSource {
       return;
     }
 
-    for (const cwd of loadProjectPaths()) {
+    const { paths: registeredProjects, skipped: skippedProjects } = loadProjectPathsWithSkipped();
+    // A folder that is missing right now (moved, renamed, deleted, or on an
+    // unmounted drive) is reported once and stays registered, so the next
+    // registry save does not permanently erase the entry.
+    for (const projectPath of skippedProjects) {
+      this.skippedProjectPaths.set(projectPathKey(projectPath), projectPath);
+    }
+    this.notifySkippedProjectPaths(skippedProjects);
+    for (const cwd of registeredProjects) {
       try {
         this.ensureProject(cwd);
       } catch {
@@ -2087,6 +2102,9 @@ class TaktBridgeRuntime implements TaktProjectStackSource {
     await project.enqueueClient.close();
     await project.runner.dispose();
     this.projects.delete(project.id);
+    // Explicit removal is the only path that prunes a registration: also drop a
+    // load-time skip for the same folder so the next save does not write it back.
+    this.skippedProjectPaths.delete(project.id);
     this.persistProjects();
     this.notifyProjects();
     if (!this.hasDisplayableProject()) {
@@ -2985,9 +3003,29 @@ class TaktBridgeRuntime implements TaktProjectStackSource {
     );
   }
 
+  /** Name the registered folders missing at load instead of letting the stack shrink silently. */
+  private notifySkippedProjectPaths(skipped: readonly string[]): void {
+    const context = this.context;
+    if (!context?.hasUI) {
+      return;
+    }
+    for (const projectPath of skipped) {
+      context.ui.notify(
+        `TAKT project skipped at load: ${projectPath}\nFolder does not exist; it stays registered and returns to the stack at the next Pi start once the folder is available again.`,
+        "warning",
+      );
+    }
+  }
+
   private persistProjects(): void {
     try {
-      saveProjectPaths([...this.projects.values()].map((project) => project.cwd));
+      saveProjectPaths([
+        ...[...this.projects.values()].map((project) => project.cwd),
+        // Folders skipped at load are written back, so a registration survives
+        // a drive that is temporarily unmounted. Only an explicit project
+        // removal prunes an entry from the registry.
+        ...this.skippedProjectPaths.values(),
+      ]);
     } catch (error) {
       this.context?.ui.notify(`TAKT project registry save failed: ${errorMessage(error)}`, "warning");
     }
