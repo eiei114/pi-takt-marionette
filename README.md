@@ -77,7 +77,9 @@ observed runs and are never writable, stopped, or adopted.
 ## Prerequisites
 
 - Node.js 20 or later
-- Pi 0.83 or later
+- Pi installed with the `@earendil-works/pi-coding-agent` SDK; the version
+  pinned in `package.json` dev dependencies is the one this package is tested
+  against
 - TAKT 0.61 or later installed as the `takt` command
 - A configured TAKT provider/model
 - On macOS, `node-pty` may need Xcode Command Line Tools when a matching
@@ -114,8 +116,8 @@ pi -e .
 1. Install the package, then start Pi in a folder that already has a `.takt`
    directory, or register one with `/takt:project [path]`.
 2. Run `/takt` to open the stacked live widget.
-3. Queue work. Ask Pi and the bundled `takt-pi-orchestrator` Skill resolves the
-   target, shows the selectable workflows, and writes the pending task; or run
+3. Queue work: ask Pi and the bundled `takt-pi-orchestrator` Skill resolves the
+   target, shows the selectable workflows, and writes the pending task, or run
    `/takt:enqueue [path]` to pick the worktree and PR delivery mode yourself.
 4. Start the queue with `/takt:start [path]` (or ask Pi to run it). One
    bridge-owned `takt run` covers all pending tasks.
