@@ -89,7 +89,9 @@ indefinitely or stops a PTY it did not create.
 
 `/takt:project C:\\work\\repo` registers a folder for recurring detection. The
 registry is stored in the user config directory, not in the vault. The current
-Pi folder is always included.
+Pi folder is always included. A registered folder that is missing when Pi
+starts is reported with a warning and stays registered, so it returns to the
+project stack when the folder is available again.
 
 For a one-shot project bootstrap, use `/takt:project:init [profile]`. It creates
 the project-local `.takt/exec/presets/` and `.takt/workflows/` directories,

@@ -79,6 +79,20 @@ function writeProfile(configRoot, cwd) {
   );
 }
 
+function writeProjects(configRoot, paths) {
+  const directory = join(configRoot, "pi-takt-bridge");
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(
+    join(directory, "projects.json"),
+    JSON.stringify({ version: 1, projects: paths }),
+    "utf8",
+  );
+}
+
+function readProjects(configRoot) {
+  return JSON.parse(readFileSync(join(configRoot, "pi-takt-bridge", "projects.json"), "utf8")).projects;
+}
+
 function createTaktCommand(directory) {
   const nodeScript = join(directory, "fake-takt.mjs");
   writeFileSync(nodeScript, [
@@ -1453,6 +1467,44 @@ test("repeated background refresh failures use one warning and an xN status coun
     const refreshWarnings = context.notifications.filter((notification) => notification.message.includes("status refresh failed"));
     assert.match(refreshStatuses.at(-1)?.value ?? "", /\(x2\):/);
     assert.equal(refreshWarnings.length, 1);
+  } finally {
+    await events.get("session_shutdown")?.({ reason: "quit" }, context);
+    restoreEnvironment();
+  }
+});
+
+test("a registered folder missing at load is reported and stays registered", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-takt-bridge-missing-project-"));
+  const project = join(root, "project");
+  const unmounted = join(root, "external-drive");
+  const logPath = join(root, "events.log");
+  const command = createTaktCommand(root);
+  mkdirSync(project);
+  mkdirSync(join(root, "exec", "presets"), { recursive: true });
+  writeFileSync(join(root, "exec", "presets", "pi-docs.yaml"), "name: pi-docs\nworkers: []\n", "utf8");
+  const restoreEnvironment = configureEnvironment(root, command, logPath, "none");
+  writeProjects(root, [project, unmounted]);
+  const { tools, events } = loadExtension();
+  const context = createContext(project);
+
+  try {
+    await events.get("session_start")?.({ reason: "startup" }, context);
+
+    // The dropped entry is named once with its reason instead of the project
+    // stack shrinking without a message.
+    const reported = context.notifications.filter((entry) => entry.message.includes(unmounted));
+    assert.equal(reported.length, 1, JSON.stringify(context.notifications));
+    assert.equal(reported[0].type, "warning");
+    assert.match(reported[0].message, /skipped at load/);
+
+    // The next registry save keeps the unavailable folder registered, so it
+    // returns to the stack once the folder exists again.
+    await invoke(tools, "takt_project_setup", {
+      profile: "bridge",
+      cwd: project,
+      preset: "pi-docs",
+    }, context);
+    assert.deepEqual(readProjects(root), [project, unmounted]);
   } finally {
     await events.get("session_shutdown")?.({ reason: "quit" }, context);
     restoreEnvironment();

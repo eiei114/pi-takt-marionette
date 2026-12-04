@@ -39,14 +39,40 @@ export function defaultProjectRegistryPath(env: NodeJS.ProcessEnv = process.env)
   return join(configRoot(env), "pi-takt-bridge", REGISTRY_FILE);
 }
 
-export function loadProjectPaths(filePath = defaultProjectRegistryPath()): string[] {
+export interface ProjectPathLoadResult {
+  /** Registered folders that exist, normalized and deduplicated. */
+  paths: string[];
+  /** Registered folders that do not exist right now, in registry order. */
+  skipped: string[];
+}
+
+/**
+ * Load the registry and keep the entries that were dropped because their folder
+ * is missing (moved, renamed, deleted, or on an unmounted drive). Callers report
+ * `skipped` and keep it registered instead of erasing it on the next save.
+ */
+export function loadProjectPathsWithSkipped(
+  filePath = defaultProjectRegistryPath(),
+): ProjectPathLoadResult {
   try {
-    return dedupeProjectPaths(loadJsonRegistryEntries(filePath, "projects")
-      .filter((value): value is string => typeof value === "string"))
-      .filter((projectPath) => existsSync(projectPath));
+    const registered = dedupeProjectPaths(loadJsonRegistryEntries(filePath, "projects")
+      .filter((value): value is string => typeof value === "string"));
+    const result: ProjectPathLoadResult = { paths: [], skipped: [] };
+    for (const projectPath of registered) {
+      if (existsSync(projectPath)) {
+        result.paths.push(projectPath);
+      } else {
+        result.skipped.push(projectPath);
+      }
+    }
+    return result;
   } catch {
-    return [];
+    return { paths: [], skipped: [] };
   }
+}
+
+export function loadProjectPaths(filePath = defaultProjectRegistryPath()): string[] {
+  return loadProjectPathsWithSkipped(filePath).paths;
 }
 
 export function saveProjectPaths(paths: readonly string[], filePath = defaultProjectRegistryPath()): void {
