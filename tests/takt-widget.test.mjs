@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const { renderTaktDetails, renderTaktWidget } = await import("../lib/takt-widget.ts");
+const { truncateTail } = await import("../lib/takt-live-panel.ts");
+const { visibleWidth } = await import("@earendil-works/pi-tui");
 
 const summary = {
   cwd: "C:/workspace",
@@ -149,4 +151,96 @@ test("widget stays summary-only and does not render log details", () => {
   const lines = renderTaktWidget(withDiagnostics);
   assert.ok(lines.every((line) => !line.includes("log details")));
   assert.ok(lines.every((line) => !line.includes("secret should not appear")));
+});
+
+const failedSummary = (lastError) => ({
+  ...summary,
+  running: 0,
+  pending: 0,
+  blocked: 0,
+  failed: 1,
+  stale: 0,
+  status: "failed",
+  lastError,
+  runs: [],
+});
+
+const FAILURE_PREFIX = "↳ failed: ";
+
+function failureText(lines) {
+  const line = lines.at(-1);
+  assert.ok(line.startsWith(FAILURE_PREFIX));
+  return line.slice(FAILURE_PREFIX.length);
+}
+
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const graphemesOf = (value) => Array.from(segmenter.segment(value), ({ segment }) => segment);
+
+test("failure line truncates long ASCII errors by columns with a trailing ellipsis", () => {
+  const width = 40;
+  const budget = width - 12;
+  const text = failureText(renderTaktWidget(
+    failedSummary("provider unavailable because the remote endpoint closed the connection"),
+    width,
+  ));
+  assert.ok(text.endsWith("…"));
+  assert.ok(text.startsWith("provider unavailable"));
+  assert.ok(visibleWidth(text) <= budget);
+});
+
+test("failure line counts CJK characters as two columns", () => {
+  const width = 40;
+  const budget = width - 12;
+  const text = failureText(renderTaktWidget(
+    failedSummary("プロバイダーが利用できません。しばらく待って再試行してください。"),
+    width,
+  ));
+  assert.ok(text.endsWith("…"));
+  assert.ok(visibleWidth(text) <= budget, `visibleWidth ${visibleWidth(text)} exceeds ${budget}`);
+  assert.ok(!LONE_SURROGATE.test(text));
+});
+
+test("failure line never splits an emoji ZWJ sequence", () => {
+  const family = "👨‍👩‍👧‍👦";
+  const width = 40;
+  const budget = width - 12;
+  const text = failureText(renderTaktWidget(failedSummary(family.repeat(20)), width));
+  assert.ok(text.endsWith("…"));
+  assert.ok(visibleWidth(text) <= budget);
+  assert.ok(!LONE_SURROGATE.test(text));
+  const body = text.slice(0, -1);
+  assert.ok(body.length > 0);
+  assert.ok(graphemesOf(body).every((grapheme) => grapheme === family));
+});
+
+test("failure line keeps combining marks attached to their base character", () => {
+  const width = 40;
+  const budget = width - 12;
+  const text = failureText(renderTaktWidget(failedSummary("e\u0301".repeat(40)), width));
+  assert.ok(text.endsWith("…"));
+  assert.ok(visibleWidth(text) <= budget);
+  const body = text.slice(0, -1);
+  assert.ok(body.length > 0);
+  assert.ok(graphemesOf(body).every((grapheme) => grapheme === "e\u0301"));
+});
+
+test("very narrow terminals keep the 20-column floor for the failure line", () => {
+  const text = failureText(renderTaktWidget(
+    failedSummary("プロバイダーが利用できません。しばらく待って再試行してください。"),
+    10,
+  ));
+  assert.ok(text.endsWith("…"));
+  assert.ok(visibleWidth(text) <= 20);
+});
+
+test("truncateTail respects tiny column budgets without splitting graphemes", () => {
+  assert.equal(truncateTail("漢字", 0), "…");
+  assert.equal(truncateTail("漢字", 1), "…");
+  assert.equal(truncateTail("漢字", 2), "…");
+  assert.equal(truncateTail("漢字", 3), "漢…");
+  assert.equal(truncateTail("ab", 2), "ab");
+  assert.equal(truncateTail("abc", 2), "a…");
+  assert.equal(truncateTail("👨‍👩‍👧‍👦x", 2), "…");
+  assert.equal(truncateTail("👨‍👩‍👧‍👦xy", 3), "👨‍👩‍👧‍👦…");
 });

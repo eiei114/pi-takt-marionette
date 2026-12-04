@@ -526,6 +526,32 @@ export function elideMiddle(value: string, maxWidth: number): string {
   return `${head}${ELLIPSIS}${tail}`;
 }
 
+/**
+ * Width-aware tail truncation: keep whole graphemes from the head within the
+ * column budget and mark the cut with a trailing `…`. Double-width characters
+ * count as two columns; a grapheme that would overflow is dropped, never split.
+ */
+export function truncateTail(value: string, maxWidth: number): string {
+  if (visibleWidth(value) <= maxWidth) {
+    return value;
+  }
+  if (maxWidth <= 1) {
+    return ELLIPSIS;
+  }
+  const body = maxWidth - 1;
+  let head = "";
+  let headW = 0;
+  for (const { segment } of graphemeSegmenter.segment(value)) {
+    const w = visibleWidth(segment);
+    if (headW + w > body) {
+      break;
+    }
+    head += segment;
+    headW += w;
+  }
+  return `${head}${ELLIPSIS}`;
+}
+
 function normalizeInline(value: string): string {
   return value.trim().replaceAll(/\s+/g, " ");
 }
