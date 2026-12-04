@@ -364,7 +364,8 @@ class TaktBridgeRuntime implements TaktProjectStackSource {
   /**
    * Registered folders that were missing at load, keyed by project path key.
    * They stay in `projects.json` so a folder that becomes available again
-   * (drive remounted, rename undone) returns to the project stack.
+   * (drive remounted, rename undone) returns to the project stack at the next
+   * load; the periodic refresh does not re-check them.
    */
   private readonly skippedProjectPaths = new Map<string, string>();
   private readonly unverifiedQueueWorkflows = new Map<string, string>();
@@ -3010,7 +3011,7 @@ class TaktBridgeRuntime implements TaktProjectStackSource {
     }
     for (const projectPath of skipped) {
       context.ui.notify(
-        `TAKT project skipped at load: ${projectPath}\nFolder does not exist; it stays registered and returns when the folder is available again.`,
+        `TAKT project skipped at load: ${projectPath}\nFolder does not exist; it stays registered and returns to the stack at the next Pi start once the folder is available again.`,
         "warning",
       );
     }

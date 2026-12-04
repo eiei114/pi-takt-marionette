@@ -135,7 +135,8 @@ Pi command / project path
   before the active project can be observed. Every skipped folder is reported
   once at load and stays in `projects.json`, so a folder that is only
   temporarily unavailable (unmounted drive, renamed checkout) returns to the
-  stack; an explicit project removal is the only path that prunes an entry.
+  stack at the next load; an explicit project removal is the only path that
+  prunes an entry.
 - The bundled Agent Skill uses queue/run for normal profile-bound execution;
   shell execution is not used as a substitute because it would hide the child
   PTY from the Pi widget. `takt_exec_prompt` is reserved for explicit

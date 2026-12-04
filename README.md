@@ -281,8 +281,9 @@ Registered projects and named profiles live outside the vault, in
 followed by `/pi-takt-bridge` on macOS and Linux. The folder name is kept from
 before the package rename so saved registrations keep resolving. A registered
 folder that is missing when Pi starts is reported with a warning and stays in
-`projects.json`, so it returns to the project stack when the folder is
-available again; only `/takt:project:remove` deletes a registration.
+`projects.json`, so it returns to the project stack at the next Pi start when
+the folder is available again; only `/takt:project:remove` deletes a
+registration.
 
 No Pi provider setting is changed by this package.
 

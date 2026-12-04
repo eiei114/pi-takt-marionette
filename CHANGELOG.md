@@ -13,7 +13,8 @@
   The registry load now also returns the entries it skipped
   (`loadProjectPathsWithSkipped()`), the bridge warns once per skipped folder
   with its path and reason, and every registry save keeps those entries in the
-  file so a folder that becomes available again returns to the stack. An
+  file so a folder that becomes available again returns to the stack at the
+  next Pi start. An
   explicit `/takt:project:remove` is still the only path that prunes a
   registration.
 

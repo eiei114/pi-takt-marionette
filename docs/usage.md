@@ -91,7 +91,7 @@ indefinitely or stops a PTY it did not create.
 registry is stored in the user config directory, not in the vault. The current
 Pi folder is always included. A registered folder that is missing when Pi
 starts is reported with a warning and stays registered, so it returns to the
-project stack when the folder is available again.
+project stack at the next Pi start when the folder is available again.
 
 For a one-shot project bootstrap, use `/takt:project:init [profile]`. It creates
 the project-local `.takt/exec/presets/` and `.takt/workflows/` directories,
