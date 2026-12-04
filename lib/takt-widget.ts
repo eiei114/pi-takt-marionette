@@ -1,5 +1,5 @@
 import { renderTaktWorkflowProgress } from "./takt-progress.ts";
-import { elideMiddle } from "./takt-live-panel.ts";
+import { elideMiddle, truncateTail } from "./takt-live-panel.ts";
 import { formatTaktLastExit, type TaktRunLogDiagnostics, type TaktRunSnapshot, type TaktSummary } from "./takt-types.ts";
 
 const DEFAULT_WIDTH = 96;
@@ -21,7 +21,7 @@ export function renderTaktWidget(summary: TaktSummary, width = DEFAULT_WIDTH): s
     lines.push(renderRunLine(run, width));
   }
   if (summary.failed > 0 && summary.lastError) {
-    lines.push(`↳ failed: ${truncate(summary.lastError, Math.max(20, width - 12))}`);
+    lines.push(`↳ failed: ${truncateTail(summary.lastError, Math.max(20, width - 12))}`);
   }
   return lines;
 }
@@ -123,14 +123,4 @@ function renderRunLine(run: TaktRunSnapshot, width: number): string {
   const task = elideMiddle(run.task, taskWidth);
   const stepText = run.currentStep ? ` · ${elideMiddle(run.currentStep, stepWidth)}` : "";
   return `${prefix}${task}${stepText}`;
-}
-
-export function truncate(value: string, maxLength: number): string {
-  if (value.length <= maxLength) {
-    return value;
-  }
-  if (maxLength <= 1) {
-    return "…";
-  }
-  return `${value.slice(0, maxLength - 1)}…`;
 }

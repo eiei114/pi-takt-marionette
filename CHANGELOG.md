@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.18] - 2026-12-04
+
+### Fixed
+
+- Count double-width characters as two columns when shortening the TAKT widget's
+  `↳ failed:` line. The old UTF-16 slice measured code units, so CJK/Japanese
+  failure text could exceed the widget width and wrap a stray line, and the cut
+  could split a surrogate pair or combining sequence. The failure line now uses
+  a width-aware tail truncation (`truncateTail`) built on the same grapheme
+  segmentation and `visibleWidth()` helpers as `elideMiddle`.
+
 ## [0.8.17] - 2026-11-30
 
 ### Changed
