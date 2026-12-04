@@ -6,37 +6,73 @@
 [![npm downloads](https://img.shields.io/npm/dw/pi-takt-marionette)](https://www.npmjs.com/package/pi-takt-marionette)
 [![License: MIT](https://img.shields.io/github/license/eiei114/pi-takt-marionette)](https://github.com/eiei114/pi-takt-marionette/blob/main/LICENSE)
 ![Pi Package](https://img.shields.io/badge/Pi-Package-blue)
-[![Trusted Publishing](https://img.shields.io/badge/npm-provenance-yellow)](https://docs.npmjs.com/generating-provenance-statements)
+[![Trusted Publishing](https://img.shields.io/badge/npm-Trusted%20Publishing-blue.svg)](docs/release.md)
 
 <p align="center">
   <img src="assets/icon-pi-takt.png" alt="pi-takt-marionette icon" width="320">
 </p>
 
-Pi extension for running and monitoring [TAKT](https://github.com/eiei114/takt)
-projects in stacked live widgets inside the Pi TUI.
+> Run and monitor [TAKT](https://github.com/eiei114/takt) projects in stacked
+> live terminal widgets inside the Pi TUI.
+
+## What this is
+
+pi-takt-marionette is a Pi extension package that turns a Pi session into a
+control room for TAKT. It queues work by writing TAKT's own pending-task files,
+runs the public `takt` CLI inside real PTYs, and shows what each run is doing in
+a stacked live widget above the Pi editor, with an explicit raw-screen peek when
+you want the terminal itself.
+
+It ships three surfaces: `/takt` slash commands for you, `takt_*` tools plus
+bundled Agent Skills for Pi, and a detached PTY broker that keeps bridge-owned
+runs alive across a Pi `/reload`.
+
+## Features
+
+- Session-owned stacked live widget: one compact row per TAKT process this Pi
+  session launched, most active first, showing step position, parallel worker
+  completion, elapsed clock, and queued-input counts instead of a synthetic
+  progress bar.
+- Real screen decoding: bridge-owned PTY output passes through an
+  xterm-compatible headless buffer, so in-progress output, ANSI control
+  sequences, and prompts render as a screen in `takt` focus mode and raw peeks.
+- Detached PTY broker: `/reload` reconnects to the same PID and replays the
+  bounded transcript; an ownerless live broker self-stops after a bounded
+  reconnect lease.
+- Direct enqueue with verification: `.takt/tasks.yaml` plus per-task `order.md`,
+  with the persisted workflow, worktree, and PR mode fields checked after the
+  write. An unverified task is blocked from execution.
+- Explicit workflow selection from TAKT's effective standalone catalog
+  (project > user-global > builtin), fail-closed on catalog errors.
+- Queue auto-continue: a successful bridge-owned `takt run` starts the next one
+  while pending tasks remain, capped by `TAKT_QUEUE_AUTO_CONTINUE_MAX`.
+- Dual input modes `pi` → `takt` → `pi-auto`, cycled with `F6` (macOS `Fn+F6`)
+  or the compatibility shortcut `Ctrl+Alt+T` (macOS `Ctrl+Option+T`), plus
+  `Ctrl+Alt+↑/↓` to move between running sessions.
+- Input typed while a workflow executes is queued and flushed automatically or
+  with `/takt:flush`.
+- Registered folders and named profiles, so every command accepts a short alias
+  instead of a path.
+- Diagnostics: the `/takt:status` overlay with an ASCII workflow progress line
+  and bounded NDJSON log details, and `takt_read_screen` for agents.
+- English or Japanese widget language via `/takt:lang`.
+- macOS PTY readiness: repairs `node-pty` `spawn-helper` permissions during
+  install and again before a broker-owned PTY starts.
 
 ## Status
 
 This is an early MVP. It writes TAKT pending task files directly for enqueueing
-and runs public TAKT CLI commands inside real PTYs.
-Bridge-owned terminal output is rendered as a real screen: in `takt` focus mode
-and in raw peeks, in-progress output, ANSI control sequences, and prompts are
-decoded through an xterm-compatible headless buffer instead of being dumped as
-broken escape codes. The default stacked widget stays summary-only. The widget
-clears automatically when the bridge-owned process exits or is stopped, or when
-the bridge-tracked exec run reaches a terminal status. Historical completed runs
-never trigger that transition; when counts are all zero during startup, only the
-current project gets a compact `preparing` card. Final diagnostics remain
-available through `/takt:status` and `takt_read_screen`.
+and runs public TAKT CLI commands inside real PTYs; it does not import TAKT
+private modules. The default stacked widget stays summary-only, and final
+diagnostics remain available through `/takt:status` and `takt_read_screen`.
 
-Bridge-owned PTYs run in a detached local broker. Pi `/reload` disconnects
-only the extension client; the replacement extension reconnects to the same
-PID, replays the bounded terminal transcript into xterm, and restores raw
-screen inspection, execution stage, queued input, and control. Broker discovery
-uses a mode-0700 per-user runtime directory plus an authenticated mode-0600
-descriptor/socket. A real Pi shutdown still stops the owned process and broker;
-an ownerless live broker also self-stops after a bounded reconnect lease. PTYs
-started outside Marionette remain metadata-only.
+Bridge-owned PTYs run in a detached local broker. Pi `/reload` disconnects only
+the extension client; the replacement extension reconnects to the same PID and
+replays the bounded terminal transcript. A real Pi shutdown still stops the
+owned process and broker. Broker discovery uses a mode-0700 per-user runtime
+directory plus an authenticated mode-0600 descriptor/socket. PTYs started
+outside Marionette remain metadata-only: they stay visible to diagnostics as
+observed runs and are never writable, stopped, or adopted.
 
 ## Prerequisites
 
@@ -58,7 +94,10 @@ Install from GitHub to get the version and commands documented here:
 pi install git:github.com/eiei114/pi-takt-marionette
 ```
 
-The npm package is released separately and may lag behind the repository.
+The npm package is released separately and may lag behind the repository, so
+the commands and options documented below describe the GitHub source. If you
+installed a published version, read the README that shipped inside it before
+comparing commands.
 
 For local development, clone the repository and load the package root so Pi
 picks up bundled extensions and skills from `package.json`:
@@ -69,6 +108,21 @@ cd pi-takt-marionette
 npm ci
 pi -e .
 ```
+
+## Quick start
+
+1. Install the package, then start Pi in a folder that already has a `.takt`
+   directory, or register one with `/takt:project [path]`.
+2. Run `/takt` to open the stacked live widget.
+3. Queue work. Ask Pi and the bundled `takt-pi-orchestrator` Skill resolves the
+   target, shows the selectable workflows, and writes the pending task; or run
+   `/takt:enqueue [path]` to pick the worktree and PR delivery mode yourself.
+4. Start the queue with `/takt:start [path]` (or ask Pi to run it). One
+   bridge-owned `takt run` covers all pending tasks.
+5. Watch the row, peek the raw screen with `/takt:live [path]`, or press `F6`
+   to move keyboard focus into the TAKT session. `Esc` returns to Pi.
+6. Use `/takt:status` for diagnostics and `/takt:stop [path]` to interrupt a run
+   this Pi session started.
 
 ## Commands
 
@@ -246,12 +300,12 @@ Terminal and iTerm2; the widget labels the compatibility shortcut as
 `Ctrl+Option+T`. Marionette also intercepts the raw macOS terminal encoding at
 Pi's input boundary, so the shortcut works when the editor keymap misses it.
 Windows keeps `Ctrl+Alt+T` unchanged.
-Registered folders and named profiles are saved outside the vault in the user
-config directory. A profile makes a folder path optional for every command:
+Registered folders and named profiles are saved in the user config directory.
+A profile makes a folder path optional for every command:
 
 ```text
 /takt:profile:add pi-docs
-# enter C:\Users\Keisu\Projects\OSS\takt and pi-docs once
+# enter <path-to-takt-project> and pi-docs once
 /takt:clear pi-docs
 /takt:exec pi-docs
 ```
@@ -275,7 +329,7 @@ TAKT_COMMAND=/opt/homebrew/bin/takt
 `20`, `0` disables it). A value that is not a number falls back to the default
 instead of being partially parsed.
 
-Registered projects and named profiles live outside the vault, in
+Registered projects and named profiles are kept outside the repository, in
 `projects.json` and `profiles.json` under the user config directory:
 `%APPDATA%\pi-takt-bridge` on Windows, `$XDG_CONFIG_HOME` or `~/.config`
 followed by `/pi-takt-bridge` on macOS and Linux. The folder name is kept from
@@ -287,6 +341,91 @@ registration.
 
 No Pi provider setting is changed by this package.
 
-See [`docs/usage.md`](docs/usage.md) and
-[`docs/architecture.md`](docs/architecture.md) for the current boundaries and
-known limitations.
+## Package contents
+
+`package.json` `files` decides what the npm tarball ships:
+
+| Path | Purpose |
+|---|---|
+| `extensions/index.ts` | Pi extension entrypoint: `/takt` commands, `takt_*` tools, live widget, keyboard adapter |
+| `skills/` | Bundled Agent Skills: orchestrator, next-step navigator, runner, planner, and the preflight phases |
+| `lib/` | Bridge implementation: state, widget, live panel, focus view, registries, run controller, detached PTY broker |
+| `docs/` | `usage.md`, `architecture.md`, `release.md`, and the smoke-isolation verification notes |
+| `assets/icon-pi-takt.png` | Package icon |
+| `scripts/ensure-node-pty-helpers.mjs` | `postinstall` step that makes the `node-pty` `spawn-helper` binaries executable |
+| `README.md`, `LICENSE`, `CHANGELOG.md` | Package entrypoint, MIT license, versioned release notes |
+
+`tests/`, the remaining `scripts/`, `.github/`, and the repository-only markdown
+files stay out of the tarball. Run `npm run pack:check` after changing `files`.
+
+## Development
+
+```bash
+npm ci
+npm run ci
+```
+
+`npm run ci` runs `tsc --noEmit`, the `node --test` suites, `npm run smoke:pi`,
+`npm pack --dry-run`, and a guard that fails when any workflow references a
+long-lived npm token. `smoke:pi` starts a real Pi RPC host against this package
+and redirects `APPDATA`/`XDG_CONFIG_HOME`, the temp roots, `TAKT_CONFIG_DIR`,
+and `TAKT_COMMAND` into a throwaway root, so it never reads your TAKT project
+registry or attaches to a running TAKT session; see
+[`docs/verification/pi-sdk-smoke-isolation.md`](docs/verification/pi-sdk-smoke-isolation.md).
+
+Load the local checkout into Pi without installing it:
+
+```bash
+pi -e .
+```
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has the pull-request checklist.
+
+## Release
+
+Releases are an explicit authorized action: merging a version bump runs CI only
+and publishes nothing.
+
+`auto-release.yml` is `workflow_dispatch`-only, requires
+`release_authorized=true`, and runs in the protected `release` environment whose
+branch policy allows only `main`. It tags `v<version>` from `package.json`,
+creates the GitHub Release, and dispatches `publish.yml`, which runs the
+repository CI and `npm publish --access public` with provenance through npm
+Trusted Publishing (OIDC) — never `NPM_TOKEN` or `NODE_AUTH_TOKEN`.
+`tests/release-trigger-contract.test.mjs` fails if any barrier is removed.
+
+See [`docs/release.md`](docs/release.md) for the full policy, setup, and skip
+conditions.
+
+## Docs
+
+- [`docs/usage.md`](docs/usage.md) — command-by-command usage, Agent Skill
+  automation, dual input modes, queue auto-continue, and diagnostics
+- [`docs/architecture.md`](docs/architecture.md) — data flow and the boundaries
+  the bridge keeps
+- [`docs/release.md`](docs/release.md) — Trusted Publishing and the authorized
+  release flow
+- [`CHANGELOG.md`](CHANGELOG.md) — versioned release notes
+- [`ROADMAP.md`](ROADMAP.md) — shipped scope and what is left
+- [`CONTEXT.md`](CONTEXT.md) — the domain language used across docs and code
+
+## Security
+
+Pi packages can execute code with your local user permissions. This one also
+spawns real PTYs, runs the `takt` CLI on your machine, and keeps a detached
+broker process for the runs it owns. Review the package before installing it,
+and avoid running untrusted Pi extensions.
+
+Report vulnerabilities through the private channel described in
+[`SECURITY.md`](SECURITY.md).
+
+## Links
+
+- npm: https://www.npmjs.com/package/pi-takt-marionette
+- GitHub: https://github.com/eiei114/pi-takt-marionette
+- Issues: https://github.com/eiei114/pi-takt-marionette/issues
+- TAKT: https://github.com/eiei114/takt
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).
