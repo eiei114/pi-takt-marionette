@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.8.20] - 2026-12-05
+
+### Changed
+
+- Refresh `README.md` against the template README rules. The shipped README now
+  carries a one-line pitch under the title and the required `What this is`,
+  `Features`, `Quick start`, `Package contents`, `Development`, `Release`,
+  `Docs`, `Security`, `Links`, and `License` sections, so npm readers get install
+  steps, the shipped file set, and the vulnerability-reporting entry point
+  without leaving the package page. `Commands` and `Configuration` keep their
+  technical content; the local absolute path in the profile example is now a
+  placeholder, and the internal registry wording no longer names a private
+  vault.
+
+### Fixed
+
+- Point the Trusted Publishing badge at `docs/release.md` inside this repository
+  instead of the generic npm provenance page, matching the released
+  `auto-release.yml` → `publish.yml` flow.
+
 ## [0.8.19] - 2026-12-04
 
 ### Fixed
