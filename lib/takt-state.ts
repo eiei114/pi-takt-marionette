@@ -374,6 +374,7 @@ const ERROR_EVENT_TYPES = new Set([
 ]);
 const ANSI_ESCAPE_PATTERN = /\u001b\[[0-9;]*[a-zA-Z]/g;
 const CONTROL_CHAR_PATTERN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 interface RunLogTail {
   events: Array<Record<string, unknown>>;
@@ -625,7 +626,25 @@ export function sanitizeLogExcerpt(value: string, maxLength: number): string {
   if (maxLength <= 1) {
     return "…";
   }
-  return `${cleaned.slice(0, maxLength - 1)}…`;
+  return `${truncateToWholeGraphemes(cleaned, maxLength - 1)}…`;
+}
+
+/**
+ * Longest prefix of `value` that fits `budget` UTF-16 code units without
+ * splitting a grapheme. Cutting inside a surrogate pair leaves a lone high
+ * surrogate, and cutting between a base character and its combining marks
+ * leaves a dangling mark; Pi's renderer and anything the excerpt is pasted
+ * into show both as U+FFFD.
+ */
+function truncateToWholeGraphemes(value: string, budget: number): string {
+  let head = "";
+  for (const { segment } of graphemeSegmenter.segment(value)) {
+    if (head.length + segment.length > budget) {
+      break;
+    }
+    head += segment;
+  }
+  return head;
 }
 
 function extractAllowlistedMessage(
