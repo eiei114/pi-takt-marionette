@@ -53,8 +53,9 @@ runs alive across a Pi `/reload`.
   with `/takt:flush`.
 - Registered folders and named profiles, so every command accepts a short alias
   instead of a path.
-- Diagnostics: the `/takt:status` overlay with an ASCII workflow progress line
-  and bounded NDJSON log details, and `takt_read_screen` for agents.
+- Diagnostics: the `/takt:status` overlay with an ASCII progress line (workflow
+  steps, or the bridge ladder while a PTY is still preparing) and bounded NDJSON
+  log details, and `takt_read_screen` for agents.
 - English or Japanese widget language via `/takt:lang`.
 - macOS PTY readiness: repairs `node-pty` `spawn-helper` permissions during
   install and again before a broker-owned PTY starts.
@@ -276,8 +277,8 @@ failed sessions stop spinning (`✅` done, `🔴 … ❌ failed`; the failure re
 stays in diagnostics rather than in the row). An active run this Pi session does
 not own renders as `🔭 … · observed (not bridge-owned)` instead of a heartbeat
 dot. Rows show discrete facts only — step position and parallel worker
-completion (w2/3) — instead of a synthetic progress bar; the ASCII workflow
-progress line belongs to the `/takt:status` overlay. Raw PTY output is never
+completion (w2/3) — instead of a synthetic progress bar; the ASCII progress
+line belongs to the `/takt:status` overlay. Raw PTY output is never
 shown by default: peek it explicitly with `/takt:live [path]` or `/takt:sessions`, or
 inspect external runs (other terminals or other Pi sessions) via
 `/takt:status [path]` or `takt_read_screen`. Inside `takt` mode the pinned

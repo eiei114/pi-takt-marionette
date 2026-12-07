@@ -48,6 +48,47 @@ test("status details include workflow progress when metadata exposes a current s
   assert.ok(lines.some((line) => line.includes("2/3 step: tests")));
 });
 
+test("status details show the bridge ladder while a PTY is preparing", () => {
+  const expected = {
+    clearing: "1/6 stage clearing",
+    starting: "2/6 stage starting",
+    waiting_prompt: "3/6 stage waiting prompt",
+    pasting: "4/6 stage pasting",
+    sending_go: "5/6 stage sending go",
+  };
+
+  for (const [stage, detail] of Object.entries(expected)) {
+    const lines = renderTaktDetails({ ...summary, runs: [], stage });
+    const line = lines.find((candidate) => candidate.startsWith("bridge "));
+    assert.match(line ?? "", new RegExp(`\\[[#>-]+\\] ${detail}$`), `stage ${stage}`);
+    // The machine identifier line stays; the progress line only adds position.
+    assert.ok(lines.includes(`stage: ${stage}`), `stage ${stage}`);
+  }
+});
+
+test("status details keep run workflow progress ahead of the bridge stage", () => {
+  const lines = renderTaktDetails({
+    ...summary,
+    stage: "waiting_prompt",
+    runs: [{
+      ...summary.runs[0],
+      workflowSteps: ["plan", "tests", "review"],
+      currentStep: "tests",
+    }],
+  });
+
+  assert.ok(lines.some((line) => line.startsWith("flow default ")));
+  assert.ok(!lines.some((line) => line.startsWith("bridge ")));
+});
+
+test("status details print no progress line for stages outside the bridge ladder", () => {
+  for (const stage of ["waiting_go", "completed", "not-a-stage"]) {
+    const lines = renderTaktDetails({ ...summary, runs: [], stage });
+    assert.ok(!lines.some((line) => line.startsWith("bridge ")), `stage ${stage}`);
+    assert.ok(!lines.some((line) => /\[[#>-]+\]/.test(line)), `stage ${stage}`);
+  }
+});
+
 test("workflow rows show their resolved source layer", () => {
   const builtin = renderTaktDetails({
     ...summary,

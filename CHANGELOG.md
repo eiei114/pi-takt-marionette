@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.8.24] - 2026-12-07
+
+### Fixed
+
+- Show the bridge lifecycle stage in the `/takt:status` progress line.
+  `lib/takt-progress.ts` already renders
+  `bridge [########>-----------] 3/6 stage waiting prompt` for the `clearing` /
+  `starting` / `waiting_prompt` / `pasting` / `sending_go` / `running` ladder, but
+  its only production caller, `renderTaktDetails()` in `lib/takt-widget.ts`,
+  passed just `{ run: activeRun }`, so the bridge branch was reachable only from
+  tests. While a bridge-owned PTY was preparing there is no
+  run metadata yet, `activeRun` is `undefined`, and the overlay printed no
+  progress line at all — "nothing happened yet" looked identical to a stall even
+  though `TaktSummary.stage` carried the stage and the live widget row already
+  showed `— waiting for prompt`. `renderTaktDetails()` now hands `summary.stage`
+  to `renderTaktWorkflowProgress()` as `bridgeStage` when it is a known exec
+  stage. Run metadata keeps precedence, so an active run's workflow/step line
+  still wins and no bridge line is printed next to it; a stage outside the bridge
+  ladder (`idle`, `waiting_go`, `completed`, …) prints no progress line; and the
+  existing `stage: <value>` line is unchanged, so the progress line only adds
+  position. `docs/usage.md` and `docs/architecture.md` no longer describe the
+  overlay progress line as workflow-only.
+
 ## [0.8.23] - 2026-12-07
 
 ### Changed
