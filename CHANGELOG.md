@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.8.22] - 2026-12-07
+
+### Fixed
+
+- Write `projects.json` and `profiles.json` atomically so an interrupted save
+  cannot drop registrations. `saveJsonRegistryEntries` wrote the registry with a
+  single `writeFileSync`, so a crash, a full disk, or a killed Pi during the
+  write left a truncated file, and the tolerant load then reported **no**
+  projects and **no** profiles without a warning. Registry saves now write a
+  sibling temporary file (`<file>.<pid>.<random>.tmp`) and `renameSync` it over
+  the target, mirroring the run metadata and `.takt/tasks.yaml` writers; the
+  document shape (`{ "version": 1, ... }`, two-space JSON, trailing newline) is
+  unchanged. A failed save removes only its temporary file and leaves the
+  existing registry readable instead of deleting it as a fallback, and a
+  replacement keeps the mode of the file it replaces so a private registry is
+  not widened to the umask default. Only a missing registry counts as absent;
+  one that exists but cannot be read is no longer presented as an empty one:
+  `loadProjectPathsWithSkipped()` returns a `failure` naming the file and the
+  bridge warns once at load, the same way it already names a skipped folder. A
+  genuinely absent registry stays silent, so a first run does not warn, and
+  `profiles.json` keeps its tolerant load so a hand-edited profile file still
+  cannot block Pi start.
+
 ## [0.8.21] - 2026-12-07
 
 ### Fixed

@@ -452,7 +452,14 @@ class TaktBridgeRuntime implements TaktProjectStackSource {
       return;
     }
 
-    const { paths: registeredProjects, skipped: skippedProjects } = loadProjectPathsWithSkipped();
+    const {
+      paths: registeredProjects,
+      skipped: skippedProjects,
+      failure: projectRegistryFailure,
+    } = loadProjectPathsWithSkipped();
+    // A registry that exists but cannot be parsed is named once instead of
+    // starting with a silently empty project stack.
+    this.notifyProjectRegistryFailure(projectRegistryFailure);
     // A folder that is missing right now (moved, renamed, deleted, or on an
     // unmounted drive) is reported once and stays registered, so the next
     // registry save does not permanently erase the entry.
@@ -3000,6 +3007,18 @@ class TaktBridgeRuntime implements TaktProjectStackSource {
     context.ui.setStatus(
       STATUS_KEY,
       this.inputMode === "pi" ? undefined : `takt input: ${formatTaktInputModeLine(this.inputMode)}`,
+    );
+  }
+
+  /** Name an unreadable project registry instead of starting with a silently empty stack. */
+  private notifyProjectRegistryFailure(failure: string | undefined): void {
+    const context = this.context;
+    if (!context?.hasUI || !failure) {
+      return;
+    }
+    context.ui.notify(
+      `TAKT project registry load failed: ${failure}\nNo registered projects were loaded for this session; the load left the file untouched. Repair or remove it and start Pi again.`,
+      "warning",
     );
   }
 

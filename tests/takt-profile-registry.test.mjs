@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -48,4 +48,16 @@ test("profile registry treats malformed JSON as empty", () => {
   writeFileSync(file, "{", "utf8");
 
   assert.deepEqual(loadTaktProfiles(file), []);
+});
+
+test("profile registry saves atomically and leaves no temporary file behind", () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-takt-profile-atomic-"));
+  const directory = join(root, "config");
+  const file = join(directory, "profiles.json");
+
+  saveTaktProfiles([{ name: "pi-docs", cwd: root }], file);
+  saveTaktProfiles([{ name: "pi-docs", cwd: root }], file);
+
+  assert.deepEqual(readdirSync(directory), ["profiles.json"]);
+  assert.deepEqual(loadTaktProfiles(file), [{ name: "pi-docs", cwd: root }]);
 });

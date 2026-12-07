@@ -1510,3 +1510,55 @@ test("a registered folder missing at load is reported and stays registered", asy
     restoreEnvironment();
   }
 });
+
+test("a project registry that cannot be parsed is reported at load", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-takt-bridge-broken-registry-"));
+  const project = join(root, "project");
+  const logPath = join(root, "events.log");
+  const command = createTaktCommand(root);
+  mkdirSync(project);
+  const restoreEnvironment = configureEnvironment(root, command, logPath, "none");
+  // A truncated registry, the shape an interrupted non-atomic save left behind.
+  mkdirSync(join(root, "pi-takt-bridge"), { recursive: true });
+  writeFileSync(join(root, "pi-takt-bridge", "projects.json"), '{\n  "version": 1,\n  "projects": [\n', "utf8");
+  const { events } = loadExtension();
+  const context = createContext(project);
+
+  try {
+    await events.get("session_start")?.({ reason: "startup" }, context);
+
+    // The empty project stack is named as a load failure with its file instead
+    // of passing for "no projects registered".
+    const reported = context.notifications.filter((entry) => entry.message.includes("project registry load failed"));
+    assert.equal(reported.length, 1, JSON.stringify(context.notifications));
+    assert.equal(reported[0].type, "warning");
+    assert.match(reported[0].message, /projects\.json/);
+  } finally {
+    await events.get("session_shutdown")?.({ reason: "quit" }, context);
+    restoreEnvironment();
+  }
+});
+
+test("a first run without a project registry starts without a warning", async () => {
+  const root = mkdtempSync(join(tmpdir(), "pi-takt-bridge-no-registry-"));
+  const project = join(root, "project");
+  const logPath = join(root, "events.log");
+  const command = createTaktCommand(root);
+  mkdirSync(project);
+  const restoreEnvironment = configureEnvironment(root, command, logPath, "none");
+  const { events } = loadExtension();
+  const context = createContext(project);
+
+  try {
+    await events.get("session_start")?.({ reason: "startup" }, context);
+
+    assert.equal(
+      context.notifications.some((entry) => entry.message.includes("project registry load failed")),
+      false,
+      JSON.stringify(context.notifications),
+    );
+  } finally {
+    await events.get("session_shutdown")?.({ reason: "quit" }, context);
+    restoreEnvironment();
+  }
+});
