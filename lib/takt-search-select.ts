@@ -64,12 +64,31 @@ export class SearchableListController {
       this.highlight = 0;
       return "changed";
     }
-    // Printable characters only; ignore control sequences and multi-byte chunks.
-    if (data.length === 1 && data >= " " && data !== "\u007f") {
-      this.query += data;
-      this.highlight = 0;
-      return "changed";
+    if (data.startsWith("\u001b[200~")) {
+      // Bracketed paste: keep the payload up to the terminator, or the rest
+      // of the chunk when the terminator has not arrived yet.
+      const end = data.indexOf("\u001b[201~");
+      return this.appendPaste(end === -1 ? data.slice(6) : data.slice(6, end));
     }
-    return "ignored";
+    // Single printable characters and any other multi-character chunk are
+    // treated as paste-like text; control sequences never enter the query.
+    return this.appendPaste(data);
+  }
+
+  /** Append paste-like input with ANSI sequences and control characters removed. */
+  private appendPaste(data: string): SearchableListAction {
+    const printable = data
+      .replace(/\u001b\[[0-?]*[\x20-\x2f]*[@-~]/g, "") // CSI sequences (colors, cursor keys, paste markers)
+      .replace(/\u001bO[\s\S]/g, "") // SS3 sequences
+      .replace(/\u001b[\s\S]?/g, "") // any other escape prefix
+      .split("")
+      .filter((char) => char >= " " && char !== "\u007f")
+      .join("");
+    if (printable.length === 0) {
+      return "ignored";
+    }
+    this.query += printable;
+    this.highlight = 0;
+    return "changed";
   }
 }

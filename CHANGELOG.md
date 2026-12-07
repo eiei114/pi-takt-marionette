@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.8.21] - 2026-12-07
+
+### Fixed
+
+- Accept pasted text in the TAKT search picker instead of ignoring it.
+  `SearchableListController.handleInput` only appended single printable
+  characters, so a bracketed paste (`ESC[200~…ESC[201~`) or any
+  multi-character chunk a terminal delivers in one read was dropped and the
+  list never filtered to the pasted model or workflow id. The controller now
+  recognises bracketed paste (with or without the terminator in the same
+  chunk) and treats other multi-character chunks as paste-like input, keeping
+  only printable characters after stripping ANSI escape sequences and control
+  characters. Escape, Enter, arrows and backspace keep their existing
+  behaviour, and a control-only chunk with no printable content is still
+  ignored.
+
 ## [0.8.20] - 2026-12-05
 
 ### Changed
