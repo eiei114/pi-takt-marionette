@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.8.23] - 2026-12-07
+
+### Changed
+
+- Localise the `/takt:status` diagnostic overlay so `/takt:lang` also applies to
+  it. `renderTaktDetails()` and `renderLogDetails()` in `lib/takt-widget.ts`
+  returned hardcoded English (`TAKT status`, `project:`, `running:`, `session:`,
+  `last exit:`, `runs:`, `last error:`, and the `log details: …` lines) plus the
+  plain session state words, so a Japanese widget (`/takt:lang ja`) still showed
+  a bilingual screen while the live project stack was fully translated and
+  `tests/takt-widget.test.mjs` locked the English in. The overlay labels and the
+  session state words (`live`/`stale`/`completed`/`unknown`) now render through
+  the shared `t()` table in `lib/takt-i18n.ts` with new `en` and `ja` entries, so
+  the widget and the overlay draw from one message table and cannot drift apart.
+  Machine values stay verbatim in every language: the project path, `pid`, the
+  `stage` identifier, `last exit: code=… signal=…`, the run `slug`/`task` text,
+  log event-type/status tokens, and the ASCII workflow progress line. English
+  output is byte-identical to before. The widget test now pins the language
+  before asserting and gains a Japanese overlay case.
+
 ## [0.8.22] - 2026-12-07
 
 ### Fixed
