@@ -92,8 +92,8 @@ registry is stored in the user config directory, not in the vault. The current
 Pi folder is always included. A registered folder that is missing when Pi
 starts is reported with a warning and stays registered, so it returns to the
 project stack at the next Pi start when the folder is available again. Saves
-replace the registry atomically, so an interrupted save cannot truncate it; a
-registry that cannot be parsed is reported with its path at Pi start instead of
+replace the registry atomically, so an interrupted save cannot truncate it; an
+unparseable `projects.json` is reported with its path at Pi start instead of
 loading as an empty project stack.
 
 For a one-shot project bootstrap, use `/takt:project:init [profile]`. It creates

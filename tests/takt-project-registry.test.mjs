@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -214,3 +214,49 @@ test("a failed registry replace does not delete the existing registry", () => {
   assert.deepEqual(readdirSync(registry), ["registered"]);
   assert.deepEqual(temporaryFiles(config), []);
 });
+
+test(
+  "a registry directory that denies access is reported instead of looking absent",
+  { skip: process.platform === "win32" || process.getuid?.() === 0 },
+  () => {
+    const base = mkdtempSync(join(tmpdir(), "pi-takt-bridge-projects-denied-"));
+    const config = join(base, "config");
+    const registry = join(config, "projects.json");
+    mkdirSync(config);
+    writeFileSync(registry, JSON.stringify({ version: 1, projects: [base] }), "utf8");
+
+    // `existsSync` and any stat would report the file as missing here, so the
+    // loader must fall back to the read error instead of a silent empty stack.
+    chmodSync(config, 0o000);
+    try {
+      const loaded = loadProjectPathsWithSkipped(registry);
+      assert.deepEqual(loaded.paths, []);
+      assert.ok(loaded.failure?.includes(registry), loaded.failure);
+      assert.match(loaded.failure, /not readable/);
+    } finally {
+      chmodSync(config, 0o700);
+    }
+  },
+);
+
+test(
+  "a registry replace keeps the file mode of the registry it replaces",
+  { skip: process.platform === "win32" },
+  () => {
+    const base = mkdtempSync(join(tmpdir(), "pi-takt-bridge-projects-mode-"));
+    const config = join(base, "config");
+    const registry = join(config, "projects.json");
+    const repo = join(base, "repo");
+    mkdirSync(config);
+    mkdirSync(repo);
+    saveProjectPaths([repo], registry);
+    chmodSync(registry, 0o600);
+
+    saveProjectPaths([repo], registry);
+
+    // Renaming a fresh temporary file would otherwise widen a private registry
+    // to the umask default and expose the registered paths to other users.
+    assert.equal(statSync(registry).mode & 0o777, 0o600);
+    assert.deepEqual(loadProjectPaths(registry), [repo]);
+  },
+);

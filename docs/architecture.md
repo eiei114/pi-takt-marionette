@@ -142,10 +142,11 @@ Pi command / project path
   target, the same way run metadata and `.takt/tasks.yaml` are written. A crash,
   a full disk, or a killed Pi during a save therefore cannot truncate a
   registry, and a failed replace removes only its temporary file and leaves the
-  previous registry readable. A registry that exists but cannot be parsed is
-  reported once at load with its path, so a broken file cannot pass for an empty
-  project stack; an absent registry stays silent because a first run has
-  nothing to load.
+  previous registry readable. A `projects.json` that exists but cannot be
+  parsed is reported once at load with its path, so a broken file cannot pass
+  for an empty project stack; an absent registry stays silent because a first
+  run has nothing to load, and `profiles.json` keeps its tolerant load so a
+  hand-edited profile file cannot block Pi start.
 - The bundled Agent Skill uses queue/run for normal profile-bound execution;
   shell execution is not used as a substitute because it would hide the child
   PTY from the Pi widget. `takt_exec_prompt` is reserved for explicit

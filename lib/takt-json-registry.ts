@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 export interface JsonRegistryLoadResult {
@@ -14,12 +14,21 @@ export interface JsonRegistryLoadResult {
 }
 
 export function loadJsonRegistry(filePath: string, key: string): JsonRegistryLoadResult {
-  if (!existsSync(filePath)) {
-    return { entries: [] };
+  let raw: string;
+  try {
+    raw = readFileSync(filePath, "utf8");
+  } catch (error) {
+    // Only a missing file is a first run. Any other read error (a parent
+    // directory that denies traversal, a permission change, an I/O error) means
+    // an existing registry could not be read, so it must not look absent.
+    if (isMissingFile(error)) {
+      return { entries: [] };
+    }
+    return { entries: [], failure: `${filePath} is not readable: ${errorMessage(error)}` };
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(filePath, "utf8"));
+    parsed = JSON.parse(raw);
   } catch (error) {
     return { entries: [], failure: `${filePath} is not readable JSON: ${errorMessage(error)}` };
   }
@@ -39,7 +48,14 @@ export function saveJsonRegistryEntries(filePath: string, key: string, entries: 
   mkdirSync(dirname(filePath), { recursive: true });
   const temporaryPath = `${filePath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
   try {
-    writeFileSync(temporaryPath, `${JSON.stringify({ version: 1, [key]: entries }, null, 2)}\n`, "utf8");
+    // Keep the mode of the registry being replaced: renaming a fresh temporary
+    // file over a `0600` registry would otherwise widen it to the umask default.
+    const mode = existingFileMode(filePath);
+    writeFileSync(
+      temporaryPath,
+      `${JSON.stringify({ version: 1, [key]: entries }, null, 2)}\n`,
+      mode === undefined ? "utf8" : { encoding: "utf8", mode },
+    );
     renameSync(temporaryPath, filePath);
   } finally {
     // Drop the partial temporary file when the write or the rename failed. The
@@ -55,6 +71,19 @@ export function saveJsonRegistryEntries(filePath: string, key: string, entries: 
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function isMissingFile(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException | null)?.code === "ENOENT";
+}
+
+/** The mode of the registry on disk, or `undefined` when it does not exist yet. */
+function existingFileMode(filePath: string): number | undefined {
+  try {
+    return statSync(filePath).mode & 0o777;
+  } catch {
+    return undefined;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

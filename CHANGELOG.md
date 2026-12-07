@@ -13,8 +13,10 @@
   the target, mirroring the run metadata and `.takt/tasks.yaml` writers; the
   document shape (`{ "version": 1, ... }`, two-space JSON, trailing newline) is
   unchanged. A failed save removes only its temporary file and leaves the
-  existing registry readable instead of deleting it as a fallback. A registry
-  that exists but cannot be parsed is no longer presented as an empty registry:
+  existing registry readable instead of deleting it as a fallback, and a
+  replacement keeps the mode of the file it replaces so a private registry is
+  not widened to the umask default. Only a missing registry counts as absent;
+  one that exists but cannot be read is no longer presented as an empty one:
   `loadProjectPathsWithSkipped()` returns a `failure` naming the file and the
   bridge warns once at load, the same way it already names a skipped folder. A
   genuinely absent registry stays silent, so a first run does not warn, and

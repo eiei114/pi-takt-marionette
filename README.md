@@ -340,8 +340,8 @@ folder that is missing when Pi starts is reported with a warning and stays in
 `projects.json`, so it returns to the project stack at the next Pi start when
 the folder is available again; only `/takt:project:remove` deletes a
 registration. Both files are replaced atomically, so an interrupted save cannot
-truncate your registrations, and a registry that cannot be parsed is reported
-with its path at Pi start instead of loading as an empty project stack.
+truncate your registrations. An unparseable `projects.json` is reported with
+its path at Pi start instead of loading as an empty project stack.
 
 No Pi provider setting is changed by this package.
 
