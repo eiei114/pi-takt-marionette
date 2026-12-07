@@ -474,12 +474,16 @@ manually stopped session disappears from the widget instead of turning into a
 aborted activity stays visible in the session selectors and history views. Names
 are elided as `head…tail` by width priority: label > workflow > step.
 
-The ASCII workflow progress line belongs to the `/takt:status` overlay, not to
-the widget. For an active run with a workflow bundle it renders as one compact
-monospace line, for example
+The ASCII progress line belongs to the `/takt:status` overlay, not to the widget.
+For an active run with a workflow bundle it renders as one compact monospace
+line, for example
 `flow default · builtin [##########>---------] 2/3 step: implement · p1/3 execute`.
-Bridge lifecycle stages such as `waiting prompt` and `sending go` appear on the
-overlay's `stage:` line until run metadata is available.
+While a bridge-owned PTY is still preparing and no run metadata exists, the same
+overlay line renders the bridge ladder instead, for example
+`bridge [########>-----------] 3/6 stage waiting prompt`, for the `clearing`,
+`starting`, `waiting prompt`, `pasting`, `sending go` and `running` stages; run
+metadata always wins, and a stage outside that ladder prints no progress line.
+The overlay's `stage:` line keeps the raw stage identifier in both cases.
 
 ### Per-step model selection (`/takt:models`)
 

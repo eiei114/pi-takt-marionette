@@ -1,3 +1,4 @@
+import { isTaktExecStage } from "./takt-exec-stage.ts";
 import { renderTaktWorkflowProgress } from "./takt-progress.ts";
 import { elideMiddle, truncateTail } from "./takt-live-panel.ts";
 import { t, type MessageKey } from "./takt-i18n.ts";
@@ -51,7 +52,11 @@ export function renderTaktDetails(summary: TaktSummary): string[] {
     run.status === "running" || run.status === "stale" ||
     run.sessionStatus === "live" || run.sessionStatus === "stale",
   );
-  const progress = renderTaktWorkflowProgress({ run: activeRun });
+  // While a bridge-owned PTY is preparing there is no run metadata yet; the exec
+  // stage is the only progress signal, and renderTaktWorkflowProgress() keeps run
+  // metadata in front of it and ignores stages outside the bridge ladder.
+  const bridgeStage = isTaktExecStage(summary.stage) ? summary.stage : undefined;
+  const progress = renderTaktWorkflowProgress({ run: activeRun, bridgeStage });
   if (progress) {
     lines.push(progress);
   }

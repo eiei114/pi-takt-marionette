@@ -192,10 +192,11 @@ Pi command / project path
 - Exec progress is tracked as stages and shown in tool updates, `takt_read_screen`,
   and the widget rows. The `/takt:status` overlay renders an ASCII progress line
   from the active run's workflow bundle (step position and phase, with the
-  resolved workflow source); bridge lifecycle stages such as `waiting prompt`
-  appear on the overlay's `stage:` line before `meta.json` is complete. The
-  stacked widget itself stays summary-only: discrete facts such as step
-  position, worker completion, queued input, and elapsed time.
+  resolved workflow source); before `meta.json` is complete, bridge lifecycle
+  stages such as `waiting prompt` render the bridge ladder on that same line
+  (`bridge […] 3/6 stage waiting prompt`) while the overlay's `stage:` line keeps
+  the raw identifier. The stacked widget itself stays summary-only: discrete
+  facts such as step position, worker completion, queued input, and elapsed time.
   Natural PTY exits reconcile the controller, retained
   screen session, stage, and last exit before another exec is allowed. For an
   interactive `takt exec`, the bridge also tracks the run slug created after
