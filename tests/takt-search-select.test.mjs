@@ -77,7 +77,47 @@ test("searchable list moves highlight with arrow keys only within matches", () =
 
 test("searchable list ignores control chunks and empty backspace", () => {
   const controller = new SearchableListController(["only"]);
-  assert.equal(controller.handleInput("\x1b[200~"), "ignored"); // bracketed paste marker
+  assert.equal(controller.handleInput("\x1b[200~\x1b[201~"), "ignored"); // empty bracketed paste
+  assert.equal(controller.handleInput("\x1b[200~\r\n\x1b[201~"), "ignored"); // control-only paste
+  assert.equal(controller.handleInput("\x1b[5~"), "ignored"); // page up
+  assert.equal(controller.handleInput("\u0001"), "ignored"); // lone control chunk
   assert.equal(controller.handleInput("\u007f"), "ignored"); // backspace with empty query
   assert.equal(controller.getQuery(), "");
+});
+
+test("searchable list accepts a full bracketed paste and confirms the single match", () => {
+  const controller = new SearchableListController(ITEMS);
+  assert.equal(
+    controller.handleInput("\x1b[200~openai-codex/gpt-5-codex\x1b[201~"),
+    "changed",
+  );
+  assert.equal(controller.getQuery(), "openai-codex/gpt-5-codex");
+  assert.deepEqual(controller.visible().map((entry) => entry.text), ["openai-codex/gpt-5-codex"]);
+  assert.equal(controller.getHighlightedValue(), "openai-codex/gpt-5-codex");
+  assert.equal(controller.handleInput("\r"), "confirmed");
+});
+
+test("searchable list accepts a bracketed paste without the terminator", () => {
+  const controller = new SearchableListController(ITEMS);
+  assert.equal(controller.handleInput("\x1b[200~codex"), "changed");
+  assert.equal(controller.getQuery(), "codex");
+  assert.deepEqual(controller.visible().map((entry) => entry.text), ["openai-codex/gpt-5-codex"]);
+});
+
+test("searchable list strips newlines and ANSI escapes from a paste", () => {
+  const controller = new SearchableListController(ITEMS);
+  assert.equal(
+    controller.handleInput("\x1b[200~openai-codex/\r\n\x1b[31mgpt-5-codex\x1b[0m\x1b[201~"),
+    "changed",
+  );
+  assert.equal(controller.getQuery(), "openai-codex/gpt-5-codex");
+  assert.deepEqual(controller.visible().map((entry) => entry.text), ["openai-codex/gpt-5-codex"]);
+});
+
+test("searchable list accepts a multi-character chunk without paste markers", () => {
+  const controller = new SearchableListController(ITEMS);
+  assert.equal(controller.handleInput("cursor/auto"), "changed");
+  assert.equal(controller.getQuery(), "cursor/auto");
+  assert.deepEqual(controller.visible().map((entry) => entry.text), ["cursor/auto"]);
+  assert.equal(controller.handleInput("\r"), "confirmed");
 });
