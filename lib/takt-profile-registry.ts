@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { configRoot } from "./takt-config-path.ts";
-import { loadJsonRegistryEntries, saveJsonRegistryEntries } from "./takt-json-registry.ts";
+import { loadJsonRegistry, saveJsonRegistryEntries } from "./takt-json-registry.ts";
 import { normalizeProjectPath } from "./takt-project-registry.ts";
 
 const PROFILE_FILE = "profiles.json";
@@ -28,7 +28,8 @@ export function defaultProfileRegistryPath(env: NodeJS.ProcessEnv = process.env)
 export function loadTaktProfiles(filePath = defaultProfileRegistryPath()): TaktProjectProfile[] {
   const profiles: TaktProjectProfile[] = [];
   const seen = new Set<string>();
-  for (const value of loadJsonRegistryEntries(filePath, "profiles")) {
+  // An unparsable profile registry yields no profiles instead of blocking Pi start.
+  for (const value of loadJsonRegistry(filePath, "profiles").entries) {
     if (!isRecord(value) || typeof value.name !== "string" || typeof value.cwd !== "string") {
       continue;
     }
