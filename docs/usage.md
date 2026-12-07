@@ -511,7 +511,10 @@ active counts, the stack keeps only the current project as a compact
 `preparing` card. Use `/takt:status` or `takt_read_screen` for final diagnostics.
 
 `/takt:status` remains available as an optional diagnostic overlay. It is not
-the execution view and is not polled into the live output widget. It is the
+the execution view and is not polled into the live output widget. Its labels and
+plain state words follow the `/takt:lang` widget language like the live stack,
+while machine values (the project path, `pid`, `stage`, the `last exit`
+code/signal, run slug/task, and the ASCII progress line) stay verbatim. It is the
 explicit path that reconciles `.takt/runs` with `takt list`; a malformed task
 queue therefore produces one actionable diagnostic error instead of a
 repeating background warning. Unexpected background refresh failures follow

@@ -3,7 +3,12 @@ import test from "node:test";
 
 const { renderTaktDetails, renderTaktWidget } = await import("../lib/takt-widget.ts");
 const { truncateTail } = await import("../lib/takt-live-panel.ts");
+const { setTaktLang } = await import("../lib/takt-i18n.ts");
 const { visibleWidth } = await import("@earendil-works/pi-tui");
+
+// Pin the widget language so the English assertions below never depend on module
+// state left by another test file; the Japanese overlay is asserted explicitly.
+setTaktLang("en");
 
 const summary = {
   cwd: "C:/workspace",
@@ -134,6 +139,39 @@ test("status details show sanitized error excerpts and unavailable log reasons",
     }],
   });
   assert.ok(missing.some((line) => line.includes("log details: no logs")));
+});
+
+test("status details localise labels and state words under /takt:lang ja", () => {
+  setTaktLang("ja");
+  try {
+    const lines = renderTaktDetails({
+      ...summary,
+      status: "live",
+      pid: 4321,
+      stage: "running",
+      lastExit: { code: 0, signal: 15 },
+      runs: [{
+        ...summary.runs[0],
+        status: "running",
+        logDiagnostics: { available: false, reason: "no_logs", skippedLines: 2 },
+      }],
+    });
+
+    // Labels and plain state words follow the active language.
+    assert.ok(lines.includes("TAKT ステータス"));
+    assert.ok(lines.includes("プロジェクト: C:/workspace"));
+    assert.ok(lines.includes("実行中: 2"));
+    assert.ok(lines.includes("セッション: 稼働中"));
+    assert.ok(lines.some((line) => line.startsWith("- 稼働中: Implement ACP bridge")));
+    assert.ok(lines.some((line) => line.includes("ログ詳細: ログなし") && line.includes("不正 2件")));
+
+    // Machine identifiers stay verbatim even under Japanese.
+    assert.ok(lines.includes("pid: 4321"));
+    assert.ok(lines.includes("stage: running"));
+    assert.ok(lines.some((line) => line.includes("最終終了: code=0 signal=15")));
+  } finally {
+    setTaktLang("en");
+  }
 });
 
 test("widget stays summary-only and does not render log details", () => {

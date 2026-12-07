@@ -1,9 +1,18 @@
 import { renderTaktWorkflowProgress } from "./takt-progress.ts";
 import { elideMiddle, truncateTail } from "./takt-live-panel.ts";
-import { formatTaktLastExit, type TaktRunLogDiagnostics, type TaktRunSnapshot, type TaktSummary } from "./takt-types.ts";
+import { t, type MessageKey } from "./takt-i18n.ts";
+import { formatTaktLastExit, type TaktRunLogDiagnostics, type TaktRunSnapshot, type TaktSessionStatus, type TaktSummary } from "./takt-types.ts";
 
 const DEFAULT_WIDTH = 96;
 const MAX_LOG_DETAIL_PARTS = 4;
+
+/** Localize the plain session-state word; the run slug/task and identifiers stay verbatim. */
+const SESSION_STATUS_KEYS: Record<TaktSessionStatus, MessageKey> = {
+  live: "liveState",
+  stale: "staleState",
+  completed: "completedState",
+  unknown: "unknownState",
+};
 
 export function renderTaktWidget(summary: TaktSummary, width = DEFAULT_WIDTH): string[] | undefined {
   const hasSomethingToShow = summary.running + summary.pending + summary.blocked + summary.failed + summary.stale > 0;
@@ -28,16 +37,16 @@ export function renderTaktWidget(summary: TaktSummary, width = DEFAULT_WIDTH): s
 
 export function renderTaktDetails(summary: TaktSummary): string[] {
   const lines = [
-    "TAKT status",
-    `project: ${summary.cwd}`,
-    `running: ${summary.running}`,
-    `pending: ${summary.pending}`,
-    `blocked: ${summary.blocked}`,
-    `failed: ${summary.failed}`,
-    `completed: ${summary.completed}`,
+    t("statusTitle"),
+    t("statusProject", { cwd: summary.cwd }),
+    t("statusRunning", { n: summary.running }),
+    t("statusPending", { n: summary.pending }),
+    t("statusBlocked", { n: summary.blocked }),
+    t("statusFailed", { n: summary.failed }),
+    t("statusCompleted", { n: summary.completed }),
   ];
 
-  lines.push(`session: ${summary.status}`);
+  lines.push(t("statusSession", { status: t(SESSION_STATUS_KEYS[summary.status]) }));
   const activeRun = summary.runs.find((run) =>
     run.status === "running" || run.status === "stale" ||
     run.sessionStatus === "live" || run.sessionStatus === "stale",
@@ -47,13 +56,13 @@ export function renderTaktDetails(summary: TaktSummary): string[] {
     lines.push(progress);
   }
   if (summary.pid !== undefined) {
-    lines.push(`pid: ${summary.pid}`);
+    lines.push(t("statusPid", { pid: summary.pid }));
   }
   if (summary.stage) {
-    lines.push(`stage: ${summary.stage}`);
+    lines.push(t("statusStage", { stage: summary.stage }));
   }
   if (summary.lastExit) {
-    lines.push(`last exit: ${formatTaktLastExit(summary.lastExit)}`);
+    lines.push(t("statusLastExit", { exit: formatTaktLastExit(summary.lastExit) }));
   }
 
   const diagnosticRun = summary.runs.find((run) =>
@@ -65,16 +74,16 @@ export function renderTaktDetails(summary: TaktSummary): string[] {
   }
 
   if (summary.runs.length === 0) {
-    lines.push("runs: none");
+    lines.push(t("statusRunsNone"));
   } else {
-    lines.push("runs:");
+    lines.push(t("statusRuns"));
     for (const run of summary.runs.slice(0, 8)) {
-      const step = run.currentStep ? ` · step ${run.currentStep}` : "";
-      lines.push(`- ${run.sessionStatus}: ${run.task}${step}`);
+      const step = run.currentStep ? ` · ${t("stepLabel", { step: run.currentStep })}` : "";
+      lines.push(`- ${t(SESSION_STATUS_KEYS[run.sessionStatus])}: ${run.task}${step}`);
     }
   }
   if (summary.lastError) {
-    lines.push(`last error: ${summary.lastError}`);
+    lines.push(t("statusLastError", { error: summary.lastError }));
   }
   return lines;
 }
@@ -84,22 +93,22 @@ function renderLogDetails(logDiagnostics: TaktRunLogDiagnostics | undefined): st
     return undefined;
   }
   if (!logDiagnostics.available) {
-    const malformed = logDiagnostics.skippedLines ? ` · ${logDiagnostics.skippedLines} malformed` : "";
+    const malformed = logDiagnostics.skippedLines ? ` · ${t("logMalformed", { n: logDiagnostics.skippedLines })}` : "";
     if (logDiagnostics.reason === "no_logs") {
-      return `log details: no logs${malformed}`;
+      return `${t("logDetails", { detail: t("logNoLogs") })}${malformed}`;
     }
-    return `log details: unavailable (${logDiagnostics.reason})${malformed}`;
+    return `${t("logDetails", { detail: t("logUnavailable", { reason: logDiagnostics.reason }) })}${malformed}`;
   }
 
   const parts: string[] = [];
   if (logDiagnostics.step) {
-    parts.push(`step ${logDiagnostics.step}`);
+    parts.push(t("stepLabel", { step: logDiagnostics.step }));
   }
   if (logDiagnostics.phase) {
-    parts.push(`phase ${logDiagnostics.phase}`);
+    parts.push(t("logPhase", { phase: logDiagnostics.phase }));
   }
   if (logDiagnostics.workers) {
-    parts.push(`workers ${logDiagnostics.workers.done}/${logDiagnostics.workers.total}`);
+    parts.push(t("logWorkers", { done: logDiagnostics.workers.done, total: logDiagnostics.workers.total }));
   }
   if (logDiagnostics.eventType) {
     parts.push(logDiagnostics.eventType.replaceAll("_", " "));
@@ -108,12 +117,12 @@ function renderLogDetails(logDiagnostics: TaktRunLogDiagnostics | undefined): st
     parts.push(logDiagnostics.status);
   }
   if (logDiagnostics.message) {
-    parts.push(`error: ${logDiagnostics.message}`);
+    parts.push(t("logError", { message: logDiagnostics.message }));
   }
   if (parts.length === 0) {
-    return "log details: no recent events";
+    return t("logDetails", { detail: t("logNoRecentEvents") });
   }
-  return `log details: ${parts.slice(0, MAX_LOG_DETAIL_PARTS).join(" · ")}`;
+  return t("logDetails", { detail: parts.slice(0, MAX_LOG_DETAIL_PARTS).join(" · ") });
 }
 
 function renderRunLine(run: TaktRunSnapshot, width: number): string {
