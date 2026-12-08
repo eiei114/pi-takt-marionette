@@ -182,6 +182,32 @@ test("status details show sanitized error excerpts and unavailable log reasons",
   assert.ok(missing.some((line) => line.includes("log details: no logs")));
 });
 
+test("status details keep the error excerpt when all six diagnostic fields fill the cap", () => {
+  const lines = renderTaktDetails({
+    ...summary,
+    runs: [{
+      ...summary.runs[0],
+      status: "failed",
+      logDiagnostics: {
+        available: true,
+        step: "implement",
+        phase: "judge",
+        workers: { done: 1, total: 2 },
+        eventType: "step_failed",
+        status: "failed",
+        message: "provider unavailable",
+      },
+    }],
+  });
+
+  const line = lines.find((candidate) => candidate.startsWith("log details:"));
+  assert.ok(line, "log details line is present");
+  assert.ok(line.includes("error: provider unavailable"));
+  // The non-error order stays stable and the joined-part cap still holds.
+  assert.ok(line.startsWith("log details: step implement · phase judge · workers 1/2 · "));
+  assert.ok(line.slice("log details: ".length).split(" · ").length <= 4);
+});
+
 test("status details localise labels and state words under /takt:lang ja", () => {
   setTaktLang("ja");
   try {

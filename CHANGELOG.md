@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.8.25] - 2026-12-08
+
+### Fixed
+
+- Keep the sanitized error excerpt on the `/takt:status` overlay's `log details`
+  line when the other diagnostic parts fill the cap. `renderLogDetails()` in
+  `lib/takt-widget.ts` built the parts in a fixed order (step, phase, workers,
+  event type, status, error) and then kept only the first
+  `MAX_LOG_DETAIL_PARTS` (4), so a failing run carrying all six fields dropped
+  `status` and `error: …` — the only failure evidence the overlay shows. The
+  error part now reserves the last slot: when a message is present the
+  non-error parts are capped to `MAX_LOG_DETAIL_PARTS - 1` and the error
+  excerpt is appended, so it survives whenever it exists. The non-error order
+  stays stable, the joined-part cap and the malformed-line suffix
+  (`· N malformed`) are unchanged, and a new widget test drives the full
+  six-field diagnostic through `renderTaktDetails()`.
+
 ## [0.8.24] - 2026-12-07
 
 ### Fixed

@@ -121,13 +121,17 @@ function renderLogDetails(logDiagnostics: TaktRunLogDiagnostics | undefined): st
   if (logDiagnostics.status) {
     parts.push(logDiagnostics.status);
   }
-  if (logDiagnostics.message) {
-    parts.push(t("logError", { message: logDiagnostics.message }));
-  }
-  if (parts.length === 0) {
+  // Reserve a slot for the error excerpt so the cap never drops the only
+  // failure evidence when the other diagnostic parts fill the line.
+  const errorPart = logDiagnostics.message ? t("logError", { message: logDiagnostics.message }) : undefined;
+  if (parts.length === 0 && !errorPart) {
     return t("logDetails", { detail: t("logNoRecentEvents") });
   }
-  return t("logDetails", { detail: parts.slice(0, MAX_LOG_DETAIL_PARTS).join(" · ") });
+  const cappedParts = parts.slice(0, errorPart ? MAX_LOG_DETAIL_PARTS - 1 : MAX_LOG_DETAIL_PARTS);
+  if (errorPart) {
+    cappedParts.push(errorPart);
+  }
+  return t("logDetails", { detail: cappedParts.join(" · ") });
 }
 
 function renderRunLine(run: TaktRunSnapshot, width: number): string {
