@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.8.26] - 2026-12-08
+
+### Changed
+
+- Pin the Pi SDK dev/test packages to 1.8.0 and verify compatibility in the
+  actual Pi host. `scripts/pi-sdk-smoke.mjs` moves its exact
+  `expectedSdkVersion` pin from 1.7.0 to 1.8.0 so the guard accepts the
+  Dependabot bump. The guard keeps comparing both the `package.json`
+  devDependencies and the installed `node_modules` versions by strict equality
+  and still fails closed on either mismatch; it is not relaxed to a range or
+  skipped. `docs/verification/pi-sdk-smoke.json` is re-recorded from a real
+  1.8.0 host run (5/5 cases, `pi-sdk-behavior-v2`) and now carries the 1.8.0
+  `sdk_versions` plus the `host_shell` evidence and `expectedVersion` at 1.8.0.
+  The 1.8.0 changes that could reach this package — `getShellConfig()`
+  returning `commandTransport: "env"` with `SHELL_COMMAND_ENV_VAR` for
+  `bash.exe`, `SessionManager.open(path)` defaulting `sessionDir` to the
+  session cwd, and the renamed OpenRouter chat-completions image API — have no
+  call sites here. The bridge uses only `matchesKey`, `Key`, `Text`,
+  `truncateToWidth` and `visibleWidth` from pi-tui, plus the
+  `ExtensionAPI`/`ExtensionContext` types and `discoverAndLoadExtensions` from
+  pi-coding-agent, all unchanged at 1.8.0.
+
 ## [0.8.25] - 2026-12-08
 
 ### Fixed
