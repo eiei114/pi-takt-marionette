@@ -30,7 +30,7 @@ const sdkVersions = Object.fromEntries(SDK_NAMES.map((name) => [
   readJson(resolve(root, "node_modules", name, "package.json")).version,
 ]));
 
-const expectedSdkVersion = "1.7.0";
+const expectedSdkVersion = "1.8.0";
 for (const name of SDK_NAMES) {
   if (manifest.devDependencies?.[name] !== expectedSdkVersion || sdkVersions[name] !== expectedSdkVersion) {
     throw new Error(`Pi SDK smoke requires exact ${expectedSdkVersion} dev/test pins for ${name}; manifest=${manifest.devDependencies?.[name]}, installed=${sdkVersions[name]}`);
