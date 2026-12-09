@@ -439,6 +439,45 @@ test("readRunLogDiagnostics summarizes step, phase, workers, and sanitized error
   );
 });
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const excerptSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const graphemesOf = (value) => Array.from(excerptSegmenter.segment(value), ({ segment }) => segment);
+
+test("sanitizeLogExcerpt truncates inside whole code points", async () => {
+  const { sanitizeLogExcerpt } = await import("../lib/takt-state.ts");
+  const emoji = "😀";
+  const family = "👨‍👩‍👧‍👦";
+
+  // A cut inside a surrogate pair must drop the emoji, never half of it.
+  const emojiRun = `aaa${emoji}${"b".repeat(300)}`;
+  assert.equal(sanitizeLogExcerpt(emojiRun, 5), "aaa…");
+  assert.equal(sanitizeLogExcerpt(emojiRun, 6), `aaa${emoji}…`);
+
+  // A cut inside an emoji ZWJ sequence keeps whole graphemes only.
+  const familyExcerpt = sanitizeLogExcerpt(family.repeat(20), 12);
+  assert.equal(familyExcerpt, `${family}…`);
+  assert.ok(graphemesOf(familyExcerpt.slice(0, -1)).every((grapheme) => grapheme === family));
+
+  // Combining marks stay attached to their base character at the cut.
+  const combiningExcerpt = sanitizeLogExcerpt("e\u0301".repeat(40), 5);
+  assert.equal(combiningExcerpt, "e\u0301e\u0301…");
+  assert.ok(graphemesOf(combiningExcerpt.slice(0, -1)).every((grapheme) => grapheme === "e\u0301"));
+
+  for (const value of [emojiRun, family.repeat(20), "e\u0301".repeat(40), `${family} provider ${emoji} unavailable`]) {
+    for (let maxLength = 1; maxLength <= 24; maxLength += 1) {
+      const excerpt = sanitizeLogExcerpt(value, maxLength);
+      const label = `maxLength ${maxLength} of ${JSON.stringify(value.slice(0, 24))}`;
+      assert.ok(excerpt.length <= maxLength, `${label}: ${excerpt.length} code units`);
+      assert.ok(excerpt.isWellFormed(), `${label}: ${JSON.stringify(excerpt)} is not well formed`);
+      assert.ok(!LONE_SURROGATE.test(excerpt), `${label}: ${JSON.stringify(excerpt)} holds a lone surrogate`);
+      const cleaned = value.replace(/\s+/g, " ").trim();
+      if (cleaned.length > maxLength) {
+        assert.ok(excerpt.endsWith("…"), `${label}: ${JSON.stringify(excerpt)} dropped content silently`);
+      }
+    }
+  }
+});
+
 test("readRunLogDiagnostics returns unavailable reasons without throwing", async () => {
   const { readRunLogDiagnostics } = await import("../lib/takt-state.ts");
   const cwd = mkdtempSync(join(tmpdir(), "pi-takt-bridge-log-diag-missing-"));
