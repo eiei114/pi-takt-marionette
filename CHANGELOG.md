@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.27] - 2026-12-22
+
+### Changed
+
+- Dependabot: chore(deps-dev): bump the npm-dependencies group across 1 directory with 3 updates (#68).
+
 ## [0.8.26] - 2026-12-08
 
 ### Changed
