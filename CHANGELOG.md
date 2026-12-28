@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.8.28] - 2026-12-29
+
+### Changed
+
+- Dependabot: bump the Pi SDK dev/test packages (`@earendil-works/pi-agent-core`,
+  `@earendil-works/pi-ai`, `@earendil-works/pi-coding-agent` and
+  `@earendil-works/pi-tui`) from 1.8.0 to 1.10.0 while keeping the exact
+  `package.json` pin style and updating the lockfile with npm.
+  `scripts/pi-sdk-smoke.mjs` moves its exact `expectedSdkVersion` pin from
+  1.8.0 to 1.10.0 so the strict guard accepts the bump; it still compares both
+  the `package.json` devDependencies and the installed `node_modules` versions
+  by strict equality and fails closed on either mismatch.
+  `docs/verification/pi-sdk-smoke.json` is re-recorded from a real 1.10.0 host
+  run on macOS (`platform: darwin`, 5/5 cases, `pi-sdk-behavior-v2`) and now
+  carries the 1.10.0 `sdk_versions` plus the `host_shell` evidence and
+  `expectedVersion` at 1.10.0. The 1.9.0–1.10.0 changes that could reach this
+  package — codemode `api()`/pending namespaces (including 1.10.0's
+  `reachesTools` change), Google AI Ultra sign-in, ranked/labelled models,
+  llama.cpp thinking levels, the system prompt `model` section and pi-tui
+  transcript/width-measurement performance work — have no call sites here.
+  The bridge and tests use only `matchesKey`, `Key`, `Text`, `CURSOR_MARKER`,
+  `truncateToWidth` and `visibleWidth` from pi-tui, the
+  `ExtensionAPI`/`ExtensionContext` types and `discoverAndLoadExtensions` from
+  pi-coding-agent, all unchanged at 1.10.0.
+
+### Fixed
+
+- Keep the stale-run `takt resume` lifecycle test deterministic under macOS
+  PTY scheduling. Its fake `takt` left terminal echo enabled, so the echoed
+  Enter arrived as a screen update before the delayed stale-run error and the
+  resume check could accept it before the error line was parsed. The fake now
+  enables raw mode like the real TAKT TUI, so only application output advances
+  the resume check; the rejection assertion and the bridge behavior are
+  unchanged.
+
 ## [0.8.27] - 2026-12-22
 
 ### Changed

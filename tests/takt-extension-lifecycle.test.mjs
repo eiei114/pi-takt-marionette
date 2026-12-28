@@ -143,6 +143,7 @@ function createTaktCommand(directory) {
     "  process.on(\"SIGINT\", () => { event(\"signal:resume\"); process.exit(130); });",
     "  process.stdout.write(\"Select action:\\r\\n> Requeue\\r\\n  Cancel\\r\\n\");",
     "  process.stdin.setEncoding(\"utf8\");",
+    "  if (process.stdin.isTTY) process.stdin.setRawMode(true);",
     "  process.stdin.once(\"data\", () => { event(\"resume:requeue\"); if (process.env.TEST_RESUME_MODE === \"stale-run\") { process.stdout.write(\"[ERROR] Workflow \\\"exec-x\\\" not found for direct run \\\"20260817-x\\\"\\r\\n\"); setTimeout(() => process.exit(1), 30); } else { process.stdout.write(\"Resuming workflow…\\r\\n\"); } });",
     "} else {",
     "if (operation !== \"exec\") {",
